@@ -136,8 +136,11 @@ export function buildContratoContenido(datos: ContratoDatos): ContratoContenido 
   };
   const firmaMutuario: FirmaBloque = {
     rol: "EL MUTUARIO",
-    // Los datos del cliente en la firma los completa él a mano: quedan las líneas en blanco.
-    lineas: [[t("Nombre y apellido: " + LINEA_NOMBRE)], [t("DNI: " + LINEA_DNI)]],
+    // Nombre y DNI del cliente impresos; si falta alguno, queda la línea para completar a mano.
+    lineas: [
+      [t("Nombre y apellido: "), datos.mutuarioNombre.trim() ? b(datos.mutuarioNombre.trim()) : t(LINEA_NOMBRE)],
+      [t("DNI: "), dni ? b(dni) : t(LINEA_DNI)],
+    ],
   };
   const firmaGarante: FirmaBloque = {
     rol: "GARANTE (si hubiere)",
@@ -578,10 +581,10 @@ export function buildContratoContenido(datos: ContratoDatos): ContratoContenido 
         t("."),
       ],
       firmanteLabel: "Firma del Librador (Mutuario):",
-      // Vacíos a propósito: el firmante completa nombre, DNI y domicilio a mano (los renderers dibujan las líneas).
-      nombre: "",
-      documento: "",
-      domicilio: "",
+      // Nombre, DNI y domicilio impresos; si alguno falta, los renderers dibujan la línea para completar a mano.
+      nombre: datos.mutuarioNombre.trim(),
+      documento: dni,
+      domicilio,
     },
   };
 }

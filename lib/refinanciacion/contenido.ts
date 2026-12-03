@@ -346,8 +346,11 @@ export function buildRefinanciacionContenido(d: RefinanciacionDatos): DocumentoC
         },
         {
           rol: "EL DEUDOR",
-          // En la firma del cliente no va su nombre ni su documento: queda la línea para completar a mano.
-          lineas: [[t("Aclaración: " + "_".repeat(28))], [t("DNI/CUIT: " + "_".repeat(20))]],
+          // Nombre y documento del cliente impresos; si falta alguno, queda la línea para completar a mano.
+          lineas: [
+            [t("Aclaración: "), nombreDeudor.trim() ? b(nombreDeudor.trim()) : t("_".repeat(28))],
+            [t("DNI/CUIT: "), documento(d.deudorDocumento) ? b(documento(d.deudorDocumento)) : t("_".repeat(20))],
+          ],
         },
         ...(d.conGarante
           ? [

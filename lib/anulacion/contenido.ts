@@ -133,8 +133,11 @@ export function buildAnulacionContenido(d: AnulacionDatos): DocumentoContenido {
         },
         {
           rol: "Firma del MUTUARIO",
-          // Los datos del cliente en la firma los completa él a mano.
-          lineas: [[t("Nombre completo: " + "_".repeat(32))], [t("DNI: " + "_".repeat(20))]],
+          // Nombre y DNI del cliente impresos; si falta alguno, queda la línea para completar a mano.
+          lineas: [
+            [t("Nombre completo: "), nombre.trim() ? b(nombre.trim()) : t("_".repeat(32))],
+            [t("DNI: "), dni ? b(dni) : t("_".repeat(20))],
+          ],
         },
       ],
     },
