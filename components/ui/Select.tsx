@@ -25,6 +25,10 @@ export function Select<V extends string>({
   disabled,
   className,
   redondeo = "xl",
+  placeholder,
+  tamano = "normal",
+  invalido = false,
+  ariaLabelledBy,
 }: {
   value: V;
   onChange: (valor: V) => void;
@@ -36,6 +40,14 @@ export function Select<V extends string>({
   className?: string;
   /** Esquinas del botón: "xl" (formularios de Usuarios) o "md" (formularios de Mensajes, Legajos). */
   redondeo?: "xl" | "md";
+  /** Texto en gris mientras no hay ninguna opción elegida (value que no está en la lista). */
+  placeholder?: string;
+  /** "grande": mismo alto y letra que los inputs de la página pública de solicitud. */
+  tamano?: "normal" | "grande";
+  /** Borde rojo cuando el campo tiene un error de validación. */
+  invalido?: boolean;
+  /** Id del texto que hace de etiqueta (en lugar de ariaLabel). */
+  ariaLabelledBy?: string;
 }) {
   const idLista = useId();
   const boton = useRef<HTMLButtonElement>(null);
@@ -44,11 +56,10 @@ export function Select<V extends string>({
   const [activo, setActivo] = useState(0);
   const [pos, setPos] = useState<{ left: number; width: number; top?: number; bottom?: number; alto: number } | null>(null);
 
-  const indiceActual = Math.max(
-    0,
-    opciones.findIndex((o) => o.value === value)
-  );
-  const actual = opciones[indiceActual];
+  const encontrada = opciones.findIndex((o) => o.value === value);
+  const indiceActual = Math.max(0, encontrada);
+  // Con placeholder, un value que no está en la lista se muestra como "sin elegir" (no como la primera opción).
+  const actual = encontrada < 0 && placeholder !== undefined ? undefined : opciones[indiceActual];
 
   const abrir = useCallback(() => {
     if (disabled) return;
@@ -75,7 +86,8 @@ export function Select<V extends string>({
     const el = boton.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
-    const alto = Math.min(ALTO_MAX_LISTA, opciones.length * 40 + 12);
+    // Alto de cada opción (min-h-10 / min-h-11) + el padding de la lista y su borde.
+    const alto = Math.min(ALTO_MAX_LISTA, opciones.length * (tamano === "grande" ? 44 : 40) + 14);
     const abajo = window.innerHeight - r.bottom - SEPARACION;
     const arriba = r.top - SEPARACION;
     if (abajo >= alto || abajo >= arriba) {
@@ -83,7 +95,7 @@ export function Select<V extends string>({
     } else {
       setPos({ left: r.left, width: r.width, bottom: window.innerHeight - r.top + SEPARACION, alto: Math.min(alto, Math.max(arriba - 8, 120)) });
     }
-  }, [opciones.length]);
+  }, [opciones.length, tamano]);
 
   useLayoutEffect(() => {
     if (abierto) ubicar();
@@ -173,17 +185,27 @@ export function Select<V extends string>({
         type="button"
         role="combobox"
         aria-label={ariaLabel}
+        aria-labelledby={ariaLabelledBy}
+        aria-invalid={invalido || undefined}
         aria-haspopup="listbox"
         aria-expanded={abierto}
         aria-controls={abierto ? idLista : undefined}
         disabled={disabled}
         onClick={() => (abierto ? cerrar() : abrir())}
         onKeyDown={alTeclear}
-        className={`relative flex w-full items-center ${redondeo === "md" ? "rounded-md" : "rounded-xl"} border bg-white py-2.5 pl-3.5 pr-11 text-left text-sm text-slate-900 shadow-sm transition-colors hover:border-brand/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6ACEC6]/50 disabled:cursor-not-allowed disabled:opacity-60 ${
-          abierto ? "border-brand ring-2 ring-[#6ACEC6]/40" : "border-slate-200"
+        className={`relative flex w-full items-center ${redondeo === "md" ? "rounded-md" : "rounded-xl"} border bg-white ${
+          tamano === "grande" ? "py-3 pl-4 text-base" : "py-2.5 pl-3.5 text-sm"
+        } pr-11 text-left text-slate-900 shadow-sm transition-colors hover:border-brand/60 focus:outline-none focus-visible:ring-2 focus-visible:ring-[#6ACEC6]/50 disabled:cursor-not-allowed disabled:opacity-60 ${
+          abierto
+            ? "border-brand ring-2 ring-[#6ACEC6]/40"
+            : invalido
+              ? "border-red-400"
+              : tamano === "grande"
+                ? "border-brand-border"
+                : "border-slate-200"
         } ${className ?? ""}`}
       >
-        <span className="truncate">{actual?.label ?? ""}</span>
+        <span className={`truncate ${actual ? "" : "text-slate-400"}`}>{actual?.label ?? placeholder ?? ""}</span>
         <svg
           aria-hidden
           viewBox="0 0 20 20"
@@ -219,7 +241,9 @@ export function Select<V extends string>({
                   onMouseEnter={() => setActivo(i)}
                   onMouseDown={(e) => e.preventDefault()}
                   onClick={() => elegir(i)}
-                  className={`flex min-h-10 cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 text-sm ${
+                  className={`flex cursor-pointer items-center justify-between gap-3 rounded-lg px-3 py-2 ${
+                    tamano === "grande" ? "min-h-11 text-base" : "min-h-10 text-sm"
+                  } ${
                     i === activo ? "bg-brand-soft text-brand" : "text-slate-800"
                   } ${seleccionada ? "font-semibold" : ""}`}
                 >

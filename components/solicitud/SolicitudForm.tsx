@@ -1,7 +1,8 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { useForm, useWatch, type Resolver } from "react-hook-form";
+import { Controller, useForm, useWatch, type Resolver } from "react-hook-form";
+import { Select } from "@/components/ui/Select";
 import { zodResolver } from "@hookform/resolvers/zod";
 import { cotizar } from "@/lib/cotizador/calcular";
 import { MODALIDADES } from "@/lib/cotizador/config";
@@ -9,6 +10,7 @@ import { FotoNoLegibleError } from "@/lib/export/prepareUpload";
 import { formatDni } from "@/lib/format/personal";
 import { SUBTIPOS, faltantes, slotsPara } from "@/lib/solicitud/adjuntos";
 import {
+  CANALES,
   descripcionTipo,
   solicitudSchema,
   valoresIniciales,
@@ -112,6 +114,7 @@ export function SolicitudForm({
     register,
     handleSubmit,
     setValue,
+    clearErrors,
     control,
     formState: { errors },
   } = useForm<SolicitudValores>({
@@ -121,6 +124,8 @@ export function SolicitudForm({
   });
 
   const subtipo = useWatch({ control, name: "subtipo" });
+  const otrosPrestamos = useWatch({ control, name: "otrosPrestamos" });
+  const canal = useWatch({ control, name: "canal" });
   useEffect(() => {
     setValue("tipo", tipo);
   }, [tipo, setValue]);
@@ -298,6 +303,134 @@ export function SolicitudForm({
             {tipo === "personal" && subtipo === "monotributo" && (
               <Referencia clave="refLaboral" titulo="Referencia laboral" laboral register={register} errors={errors} />
             )}
+          </Seccion>
+
+          <Seccion titulo="Tu situación económica">
+            <p className="text-sm text-slate-600">
+              Nos ayuda a ofrecerte un plan que puedas pagar cómodo. Con un valor aproximado alcanza.
+            </p>
+            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+              <Field label="Fecha de cobro" error={errors.fechaCobro?.message}>
+                <input
+                  className={inputClass}
+                  autoComplete="off"
+                  placeholder="Ej.: el 5 de cada mes"
+                  {...register("fechaCobro")}
+                />
+              </Field>
+              <Field label="Gastos fijos mensuales aproximados ($)" error={errors.gastosFijos?.message}>
+                <input
+                  className={inputClass}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="Alquiler, servicios, expensas…"
+                  {...register("gastosFijos")}
+                />
+              </Field>
+              <Field label="¿Cuántas personas forman tu grupo familiar?" error={errors.grupoFamiliar?.message}>
+                <input
+                  className={inputClass}
+                  type="number"
+                  min={1}
+                  max={30}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="Contándote a vos"
+                  {...register("grupoFamiliar")}
+                />
+              </Field>
+            </div>
+
+            <fieldset>
+              <legend className="text-sm font-semibold text-slate-900">¿Tenés otros préstamos?</legend>
+              <div className="mt-2 grid grid-cols-2 gap-2 sm:max-w-sm">
+                {(
+                  [
+                    { id: "si", label: "Sí" },
+                    { id: "no", label: "No" },
+                  ] as const
+                ).map((o) => (
+                  <label
+                    key={o.id}
+                    className="flex items-center gap-3 rounded-xl border border-brand-border px-4 py-3 text-sm font-medium text-slate-900 has-[:checked]:border-brand has-[:checked]:bg-brand-soft"
+                  >
+                    <input
+                      type="radio"
+                      value={o.id}
+                      className="h-4 w-4 accent-[#1a5f6f]"
+                      {...register("otrosPrestamos", {
+                        onChange: () => setValue("cuotaOtrosPrestamos", ""),
+                      })}
+                    />
+                    {o.label}
+                  </label>
+                ))}
+              </div>
+              {errors.otrosPrestamos?.message && (
+                <span role="alert" className="mt-1 block text-xs text-red-600">
+                  {errors.otrosPrestamos.message}
+                </span>
+              )}
+            </fieldset>
+            {otrosPrestamos === "si" && (
+              <div className="sm:max-w-sm">
+                <Field label="¿Cuánto pagás por mes en total? ($)" error={errors.cuotaOtrosPrestamos?.message}>
+                  <input
+                    className={inputClass}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    placeholder="Suma de las cuotas"
+                    {...register("cuotaOtrosPrestamos")}
+                  />
+                </Field>
+              </div>
+            )}
+
+            <div className="grid grid-cols-1 gap-4 border-t border-brand-border pt-4 sm:grid-cols-2">
+              <div>
+                <span id="canal-label" className="block text-sm font-semibold text-slate-900">
+                  ¿Cómo nos conociste?
+                </span>
+                <Controller
+                  control={control}
+                  name="canal"
+                  render={({ field }) => (
+                    <Select
+                      className="mt-1"
+                      tamano="grande"
+                      ariaLabelledBy="canal-label"
+                      placeholder="Elegí una opción"
+                      invalido={!!errors.canal}
+                      value={field.value}
+                      opciones={CANALES.map((c) => ({ value: c.id as string, label: c.label }))}
+                      onChange={(valor) => {
+                        field.onChange(valor);
+                        setValue("canalDetalle", "");
+                        clearErrors("canal");
+                      }}
+                    />
+                  )}
+                />
+                {errors.canal?.message && (
+                  <span role="alert" className="mt-1 block text-xs text-red-600">
+                    {errors.canal.message}
+                  </span>
+                )}
+              </div>
+              {(canal === "referido" || canal === "otro") && (
+                <Field
+                  label={canal === "referido" ? "¿Quién te recomendó?" : "¿Cómo nos conociste?"}
+                  error={errors.canalDetalle?.message}
+                >
+                  <input
+                    className={inputClass}
+                    autoComplete="off"
+                    placeholder={canal === "referido" ? "Nombre y apellido del referido" : "Contanos cómo nos conociste"}
+                    {...register("canalDetalle")}
+                  />
+                </Field>
+              )}
+            </div>
           </Seccion>
 
           <Seccion titulo="Documentación">

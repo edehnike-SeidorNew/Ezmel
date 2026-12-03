@@ -27,6 +27,17 @@ const persona = z.object({
 
 export type Persona = z.infer<typeof persona>;
 
+/** Opciones de "¿Cómo nos conociste?". Referido y Otro piden un detalle escrito. */
+export const CANALES = [
+  { id: "meta", label: "Meta / Facebook" },
+  { id: "instagram", label: "Instagram" },
+  { id: "whatsapp", label: "WhatsApp" },
+  { id: "referido", label: "Referido" },
+  { id: "otro", label: "Otro" },
+] as const;
+
+export type Canal = (typeof CANALES)[number]["id"];
+
 export const solicitudSchema = z
   .object({
     tipo: z.enum(["personal", "comercial"]),
@@ -55,8 +66,43 @@ export const solicitudSchema = z
     ref1: persona,
     ref2: persona,
     refLaboral: persona,
+
+    // Situación económica y cómo nos conoció: van a las observaciones del legajo.
+    fechaCobro: z.string().trim().min(1, "Indicá tu fecha de cobro").max(60),
+    gastosFijos: z.string().trim().max(30),
+    grupoFamiliar: z.string().trim().max(3),
+    otrosPrestamos: z.enum(["", "si", "no"]),
+    cuotaOtrosPrestamos: z.string().trim().max(30),
+    canal: z.string(),
+    canalDetalle: z.string().trim().max(120),
   })
   .superRefine((d, ctx) => {
+    const montoValido = (v: string) => {
+      const n = parseMontoAR(v);
+      return n !== undefined && n >= 0;
+    };
+    if (!montoValido(d.gastosFijos)) {
+      ctx.addIssue({ code: "custom", path: ["gastosFijos"], message: "Ingresá un monto aproximado" });
+    }
+    const familia = Number(d.grupoFamiliar);
+    if (!Number.isInteger(familia) || familia < 1 || familia > 30) {
+      ctx.addIssue({ code: "custom", path: ["grupoFamiliar"], message: "Indicá cuántas personas son (contándote)" });
+    }
+    if (!d.otrosPrestamos) {
+      ctx.addIssue({ code: "custom", path: ["otrosPrestamos"], message: "Elegí una opción" });
+    } else if (d.otrosPrestamos === "si" && (!montoValido(d.cuotaOtrosPrestamos) || !parseMontoAR(d.cuotaOtrosPrestamos))) {
+      ctx.addIssue({ code: "custom", path: ["cuotaOtrosPrestamos"], message: "Indicá cuánto pagás por mes" });
+    }
+    if (!CANALES.some((c) => c.id === d.canal)) {
+      ctx.addIssue({ code: "custom", path: ["canal"], message: "Elegí una opción" });
+    } else if ((d.canal === "referido" || d.canal === "otro") && !d.canalDetalle) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["canalDetalle"],
+        message: d.canal === "referido" ? "Escribí el nombre de quien te recomendó" : "Contanos cómo nos conociste",
+      });
+    }
+
     const exigir = (ref: "ref1" | "ref2" | "refLaboral", campos: (keyof Persona)[]) => {
       for (const campo of campos) {
         const valor = d[ref][campo];
@@ -106,7 +152,35 @@ export const valoresIniciales: SolicitudValores = {
   ref1: { ...personaVacia },
   ref2: { ...personaVacia },
   refLaboral: { ...personaVacia },
+  fechaCobro: "",
+  gastosFijos: "",
+  grupoFamiliar: "",
+  otrosPrestamos: "",
+  cuotaOtrosPrestamos: "",
+  canal: "",
+  canalDetalle: "",
 };
+
+/** Líneas de la sección "Tu situación económica" para las observaciones del legajo. */
+function lineasSituacion(v: SolicitudValores): string[] {
+  const monto = (texto: string) => {
+    const n = parseMontoAR(texto);
+    return n === undefined ? texto : money(n);
+  };
+  const personas = Number(v.grupoFamiliar);
+  const canal = CANALES.find((c) => c.id === v.canal)?.label ?? v.canal;
+  const canalTexto =
+    v.canal === "referido" ? `Referido por ${v.canalDetalle}` : v.canal === "otro" ? `Otro: ${v.canalDetalle}` : canal;
+  return [
+    "",
+    "Situación económica (declarada por el cliente):",
+    `- Fecha de cobro: ${v.fechaCobro}`,
+    `- Gastos fijos mensuales aprox.: ${monto(v.gastosFijos)}`,
+    `- Grupo familiar: ${personas} ${personas === 1 ? "persona" : "personas"}`,
+    `- Otros préstamos: ${v.otrosPrestamos === "si" ? `Sí, abona ${monto(v.cuotaOtrosPrestamos)} por mes` : "No"}`,
+    `Cómo nos conoció: ${canalTexto}`,
+  ];
+}
 
 const money = (n: number) => `$ ${new Intl.NumberFormat("es-AR", { maximumFractionDigits: 2 }).format(n)}`;
 const nombreCompleto = (p: Persona) => `${p.nombre} ${p.apellido}`.trim();
@@ -164,6 +238,7 @@ export function armarLegajo(v: SolicitudValores, prestamo: Prestamo, hoy: string
     ...(v.tipo === "comercial"
       ? [`Ingresos mensuales estimados: ${v.ingresosMensuales}`, ...(v.redes ? [`Redes sociales: ${v.redes}`] : [])]
       : []),
+    ...lineasSituacion(v),
   ].join("\n");
 
   const legajo: LegajoFormValues = {
