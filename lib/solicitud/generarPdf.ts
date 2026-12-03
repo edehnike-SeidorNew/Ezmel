@@ -2,10 +2,10 @@
 
 import { createElement, type ReactElement } from "react";
 import type { DocumentProps } from "@react-pdf/renderer";
-import { toEmbeddableImage } from "@/lib/export/prepareUpload";
+import { FotoNoLegibleError, toEmbeddableImage } from "@/lib/export/prepareUpload";
 import type { PdfFilesByCategory } from "@/lib/export/legajoPdfDocument";
 import type { ArchivosPorCategoria } from "@/lib/legajo/payload";
-import { pdfToPngPages } from "@/lib/pdf/pdfToPngPages";
+import { PdfNoLegibleError, pdfToPngPages } from "@/lib/pdf/pdfToPngPages";
 import { isImageFile, isPdfFile } from "@/lib/types/legajo";
 import type { SlotAdjunto } from "./adjuntos";
 import { armarLegajo, hoyISO, type Prestamo, type SolicitudValores } from "./formulario";
@@ -59,7 +59,17 @@ export async function generarSolicitudPdf(entrada: {
     for (const file of archivos[slot.key] ?? []) {
       onProgreso?.(`Preparando: ${slot.label}…`);
       if (isPdfFile(file)) {
-        for (const pagina of await pdfToPngPages(file)) {
+        let paginas;
+        try {
+          paginas = await pdfToPngPages(file, 1.5, (n, total) => {
+            if (total > 1) onProgreso?.(`Preparando: ${slot.label} (página ${n} de ${total})…`);
+          });
+        } catch (error) {
+          // Se muestra con el nombre del archivo, igual que una foto que no se pudo leer.
+          if (error instanceof PdfNoLegibleError) throw new FotoNoLegibleError(error.message, file.name);
+          throw error;
+        }
+        for (const pagina of paginas) {
           imagenes.push({ blob: pagina.blob, width: pagina.width, height: pagina.height });
         }
       } else if (isImageFile(file)) {

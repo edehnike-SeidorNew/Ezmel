@@ -3,6 +3,7 @@
 import { useRef, useState } from "react";
 import { FotoNoLegibleError, toEmbeddableImage } from "@/lib/export/prepareUpload";
 import { useObjectUrl } from "@/lib/hooks/useObjectUrl";
+import { PdfNoLegibleError, verificarPdf } from "@/lib/pdf/pdfToPngPages";
 import { MAX_BYTES_ARCHIVO, type SlotAdjunto as Slot } from "@/lib/solicitud/adjuntos";
 import { ACCEPTED_FILE_ACCEPT, isImageFile, isPdfFile } from "@/lib/types/legajo";
 
@@ -83,7 +84,17 @@ export function SlotAdjunto({
           setProcesando(false);
         }
       } else {
-        validos.push(file);
+        // El PDF se abre apenas se elige: si este celular no puede leerlo, el cliente lo sabe ahora y puede
+        // sacarle una foto, en vez de que la solicitud se trabe al final.
+        setProcesando(true);
+        try {
+          await verificarPdf(file);
+          validos.push(file);
+        } catch (error) {
+          aviso = error instanceof PdfNoLegibleError ? error.message : "No pudimos leer este PDF. Sacale una foto al documento.";
+        } finally {
+          setProcesando(false);
+        }
       }
     }
 

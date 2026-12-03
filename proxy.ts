@@ -10,6 +10,9 @@ function isPublicPath(pathname: string) {
     PUBLIC_PATHS.includes(pathname) ||
     pathname.startsWith("/api/auth") ||
     pathname.startsWith("/_next") ||
+    // Lector de PDF (worker, fuentes y cmaps de pdfjs): lo usa la solicitud pública. Sin esto, a un cliente sin
+    // sesión le llegaba el login en lugar del worker y la carga de un PDF quedaba colgada para siempre.
+    pathname.startsWith("/pdfjs/") ||
     pathname === "/favicon.ico"
   );
 }
